@@ -1,10 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, ViewChild } from '@angular/core';
 
 type Player = 'human' | 'ai';
 type Cell = Player | null;
-type Tab = 'play' | 'tree';
 type Bound = number | string | null;
 
 interface Candidate {
@@ -83,9 +82,9 @@ export class AppComponent {
   private readonly http = inject(HttpClient);
   private loadedTreeKey = '';
   private requestedTreeKey = '';
+  @ViewChild('treeScroller') private treeScroller?: ElementRef<HTMLDivElement>;
 
   state: GameState | null = null;
-  activeTab: Tab = 'play';
   depth = 3;
   depthInput = '3';
   humanColor: 'red' | 'yellow' = 'red';
@@ -101,6 +100,7 @@ export class AppComponent {
   treeEdges: TreeEdge[] = [];
   treeWidth = 680;
   treeHeight = 200;
+  treeZoom = 1;
   bestPathIds = new Set<string>();
 
   get humanDisc(): string {
@@ -165,11 +165,6 @@ export class AppComponent {
     });
   }
 
-  selectTab(tab: Tab): void {
-    this.activeTab = tab;
-    if (tab === 'tree') this.loadTree();
-  }
-
   loadTree(): void {
     if (!this.state?.decision || !this.state) return;
     const key = this.treeKey;
@@ -184,9 +179,11 @@ export class AppComponent {
         this.loadedTreeKey = key;
         this.requestedTreeKey = '';
         this.treeLoading = false;
-        this.expandedTreeIds = tree ? new Set([tree.id]) : new Set();
+        this.expandedTreeIds = new Set();
+        if (tree) this.addAllExpandableNodes(tree, this.expandedTreeIds);
+        this.bestPathIds = tree ? this.findBestPath(tree) : new Set();
         this.selectedTreeId = tree?.id ?? '';
-        this.layoutTree();
+        this.layoutTree(true);
       },
       error: (err: { error?: { error?: string } }) => {
         this.treeError = err.error?.error ?? 'Could not load the search tree.';
@@ -209,23 +206,8 @@ export class AppComponent {
 
   showBestLine(): void {
     if (!this.tree || !this.state?.decision) return;
-    const expanded = new Set<string>();
-    const bestPath = new Set<string>();
-    let current: SearchNode = this.tree;
-    while (true) {
-      const node: SearchNode = current;
-      expanded.add(node.id);
-      bestPath.add(node.id);
-      if (!node.children.length) break;
-      const nextNode: SearchNode | undefined = node.depth === 0
-        ? node.children.find((child) => child.moveCol === this.state?.decision?.bestCol)
-        : node.children.find((child) => child.value === node.value);
-      if (!nextNode) break;
-      current = nextNode;
-    }
-    this.expandedTreeIds = expanded;
-    this.bestPathIds = bestPath;
-    this.selectedTreeId = current.id;
+    this.bestPathIds = this.findBestPath(this.tree);
+    this.selectedTreeId = [...this.bestPathIds].at(-1) ?? this.tree.id;
     this.layoutTree();
   }
 
@@ -233,18 +215,28 @@ export class AppComponent {
     this.expandedTreeIds = new Set();
     this.bestPathIds = new Set();
     if (this.tree) this.selectedTreeId = this.tree.id;
-    this.layoutTree();
+    this.layoutTree(true);
   }
 
-  expandVisibleLayer(): void {
-    const expanded = new Set(this.expandedTreeIds);
-    for (const item of this.treeItems) {
-      if (item.node && (item.node.children.length > 0 || item.node.prunedColumns.length > 0)) {
-        expanded.add(item.node.id);
-      }
-    }
+  zoomTreeIn(): void {
+    this.setTreeZoom(Math.min(3, this.treeZoom * 1.2));
+  }
+
+  zoomTreeOut(): void {
+    this.setTreeZoom(Math.max(0.15, this.treeZoom / 1.2));
+  }
+
+  resetTreeZoom(): void {
+    this.setTreeZoom(1);
+  }
+
+  showWholeTree(): void {
+    if (!this.tree) return;
+    const expanded = new Set<string>();
+    this.addAllExpandableNodes(this.tree, expanded);
     this.expandedTreeIds = expanded;
-    this.layoutTree();
+    this.bestPathIds = this.findBestPath(this.tree);
+    this.layoutTree(true);
   }
 
   scoreWidth(score: number): number {
@@ -295,7 +287,7 @@ export class AppComponent {
     this.state = state;
     this.busy = false;
     this.resetTree();
-    if (this.activeTab === 'tree') this.loadTree();
+    if (state.decision) this.loadTree();
   }
 
   private resetTree(): void {
@@ -311,7 +303,36 @@ export class AppComponent {
     this.bestPathIds = new Set();
   }
 
-  private layoutTree(): void {
+  private addAllExpandableNodes(node: SearchNode, expanded: Set<string>): void {
+    if (node.children.length || node.prunedColumns.length) expanded.add(node.id);
+    for (const child of node.children) this.addAllExpandableNodes(child, expanded);
+  }
+
+  private findBestPath(root: SearchNode): Set<string> {
+    const path = new Set<string>();
+    let current: SearchNode = root;
+    while (true) {
+      const node = current;
+      path.add(node.id);
+      if (!node.children.length) break;
+      const nextNode: SearchNode | undefined = node.depth === 0
+        ? node.children.find((child) => child.moveCol === this.state?.decision?.bestCol)
+        : node.children.find((child) => child.value === node.value);
+      if (!nextNode) break;
+      current = nextNode;
+    }
+    return path;
+  }
+
+  private setTreeZoom(value: number): void {
+    this.treeZoom = Math.round(value * 100) / 100;
+    requestAnimationFrame(() => {
+      const scroller = this.treeScroller?.nativeElement;
+      if (scroller) scroller.scrollLeft = Math.max(0, (this.treeWidth * this.treeZoom - scroller.clientWidth) / 2);
+    });
+  }
+
+  private layoutTree(centerRoot = false): void {
     if (!this.tree) {
       this.treeItems = [];
       this.treeEdges = [];
@@ -379,5 +400,11 @@ export class AppComponent {
     this.treeEdges = edges;
     this.treeWidth = Math.max(680, marginX * 2 + Math.max(1, leafIndex - 1) * gapX + cardWidth);
     this.treeHeight = marginY * 2 + maxDepth * gapY + cardHeight;
+    if (centerRoot) {
+      requestAnimationFrame(() => {
+        const scroller = this.treeScroller?.nativeElement;
+        if (scroller) scroller.scrollLeft = Math.max(0, (this.treeWidth * this.treeZoom - scroller.clientWidth) / 2);
+      });
+    }
   }
 }

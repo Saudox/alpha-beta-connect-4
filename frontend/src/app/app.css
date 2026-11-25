@@ -200,3 +200,24 @@ footer span:first-child { color:#8da4ff; font-weight:850; }
 @keyframes spin { to { transform:rotate(360deg); } }
 @media (max-width:900px) { .tree-workspace { grid-template-columns:minmax(0,1fr) 225px; } .tree-stats>div { padding-left:8px; padding-right:8px; } }
 @media (max-width:720px) { .tree-workspace { grid-template-columns:1fr; } .node-inspector { position:static; } .tree-heading { align-items:start; flex-direction:column; } .tree-stats { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:12px; } .tree-stats>div:nth-child(3) { border:0; } .tree-stats>div:nth-child(4) { padding-left:5px; } .tree-toolbar { align-items:flex-start; flex-direction:column; } }
+
+.tree-section { margin-top:20px; padding:21px; overflow:hidden; }
+.tree-section-head { display:flex; justify-content:space-between; align-items:center; gap:20px; margin-bottom:15px; }
+.tree-section-head h2 { margin-top:5px; font-size:21px; }
+.tree-section-head p { margin:5px 0 0; color:#8f9fbd; font-size:10px; }
+.tree-section .tree-result { min-width:150px; }
+.tree-section .tree-workspace { grid-template-columns:minmax(0,1fr) 235px; }
+.tree-section .tree-canvas { overflow:hidden; border:1px solid rgba(173,193,239,.12); border-radius:14px; background:#101a30; }
+.tree-section .canvas-note { align-items:center; flex-wrap:wrap; }
+.tree-zoom { display:flex; align-items:center; gap:5px; }
+.tree-zoom button { display:grid; place-items:center; min-width:27px; height:25px; padding:0 7px; border:1px solid rgba(173,193,239,.17); border-radius:6px; background:#1a2948; color:#e4eaff; font:700 13px 'Segoe UI',sans-serif; cursor:pointer; }
+.tree-zoom button:hover:not(:disabled) { background:#2b4069; }
+.tree-zoom button:disabled { opacity:.45; cursor:default; }
+.tree-zoom .zoom-reset { min-width:auto; font-size:9px; }
+.tree-zoom span { min-width:38px; color:#bfcae3; text-align:center; font:9px 'Cascadia Mono','Consolas',monospace; }
+.tree-section .tree-scroller { max-height:74vh; min-height:360px; }
+.tree-section .node-inspector { position:sticky; top:12px; padding:15px; border:1px solid rgba(173,193,239,.12); border-radius:14px; background:linear-gradient(145deg,rgba(25,39,67,.95),rgba(20,31,54,.96)); }
+.tree-section .node-inspector h3 { margin:7px 0 14px; color:#edf1ff; font-size:15px; }
+.tree-section .tree-message { min-height:130px; }
+@media (max-width:900px) { .tree-section .tree-workspace { grid-template-columns:minmax(0,1fr) 220px; } }
+@media (max-width:720px) { .tree-section { padding:14px; } .tree-section .tree-workspace { grid-template-columns:1fr; } .tree-section .node-inspector { position:static; } .tree-section-head { align-items:flex-start; flex-direction:column; } .tree-section .tree-stats { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:12px; } .tree-section .tree-stats>div:nth-child(3) { border:0; } .tree-section .tree-stats>div:nth-child(4) { padding-left:5px; } .tree-section .tree-toolbar { align-items:flex-start; flex-direction:column; } }
