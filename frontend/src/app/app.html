@@ -1,0 +1,253 @@
+<main class="page" [style.--human-disc]="humanDisc" [style.--ai-disc]="aiDisc">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Drop Four home">
+      <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+      <span>DROP<span class="brand-accent">FOUR</span></span>
+    </a>
+    <div class="top-note"><span class="live-dot"></span> MINIMAX · ALPHA-BETA</div>
+  </header>
+
+  <nav class="view-tabs" aria-label="Game views">
+    <button type="button" [class.active]="activeTab === 'play'" (click)="selectTab('play')">Play <span>01</span></button>
+    <button type="button" [class.active]="activeTab === 'tree'" (click)="selectTab('tree')">Search tree <span>{{ state?.decision?.nodes ?? '—' }}</span></button>
+  </nav>
+
+  @if (activeTab === 'play') {
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">A little strategy goes a long way</p>
+        <h1>Four in a row.<br><em>Make it yours.</em></h1>
+        <p class="subtitle">Challenge the computer, read its choices, and see how deep the search goes.</p>
+        <div class="status-pill" [class.thinking]="busy" [class.finished]="state?.turn === 'over'">
+          <span class="status-orb"></span>{{ turnLabel }}
+          @if (state) { <span class="status-divider"></span><span>{{ state.pieces }} / 42 discs</span> }
+        </div>
+      </div>
+
+      <section class="setup card" aria-label="Game settings">
+        <div class="setup-heading"><div><span class="eyebrow">YOUR MATCH</span><h2>Set the table</h2></div><span class="sparkle">✳</span></div>
+        <label class="field-label" for="depth">Search depth <span>K</span></label>
+        <div class="depth-control">
+        <input id="depth" type="number" min="1" max="6" step="1" inputmode="numeric"
+          [value]="depthInput" (input)="depthInput = $any($event.target).value" aria-describedby="depth-hint">
+        <span id="depth-hint" class="depth-hint">plies · 1 to 6</span>
+        </div>
+        <div class="select-row">
+          <label><span class="field-label">Your color</span>
+            <select [value]="humanColor" (change)="humanColor = $any($event.target).value">
+              <option value="red">Coral red</option><option value="yellow">Sun yellow</option>
+            </select>
+          </label>
+          <label><span class="field-label">Play first</span>
+            <select [value]="firstPlayer" (change)="firstPlayer = $any($event.target).value">
+              <option value="human">Me</option><option value="ai">Computer</option>
+            </select>
+          </label>
+        </div>
+        <button class="new-game" type="button" (click)="startGame()" [disabled]="busy">
+          <span>{{ state ? 'Start a new game' : 'Start playing' }}</span><b>↗</b>
+        </button>
+        <p class="setup-foot">The board stays in play until every space is filled.</p>
+      </section>
+    </section>
+
+    @if (error) { <div class="error-banner" role="alert">{{ error }}</div> }
+
+    <section class="play-layout">
+      <section class="game-card card" aria-label="Connect Four board">
+        <div class="section-head">
+          <div><span class="eyebrow">THE BOARD</span><h2>Make your move</h2></div>
+          <span class="turn-chip" [class.ai-turn]="busy">{{ state?.turn === 'over' ? 'GAME OVER' : busy ? 'THINKING' : 'YOUR MOVE' }}</span>
+        </div>
+
+        @if (state) {
+          <div class="score-row">
+            <div class="score-player"><span class="disc-token human-token"></span><span><small>YOU</small><strong>{{ state.scores.human }}</strong></span></div>
+            <div class="score-center"><span>CONNECTED FOURS</span><b>VS</b></div>
+            <div class="score-player right"><span><small>COMPUTER</small><strong>{{ state.scores.ai }}</strong></span><span class="disc-token ai-token"></span></div>
+          </div>
+
+          <div class="board-wrap" [class.locked]="busy || state.turn !== 'human'">
+            <div class="drop-row" aria-label="Choose a column">
+              @for (col of [0,1,2,3,4,5,6]; track col) {
+                <button class="drop-button" type="button" [attr.aria-label]="'Drop in column ' + col"
+                  [disabled]="busy || state.turn !== 'human' || state.board[0][col] !== null"
+                  (click)="drop(col)">{{ col }}<span>↓</span></button>
+              }
+            </div>
+            <div class="board-grid">
+              @for (row of state.board; track $index; let r = $index) {
+                @for (cell of row; track $index; let c = $index) {
+                  <div class="slot" [class.human]="cell === 'human'" [class.ai]="cell === 'ai'"
+                    [class.last-move]="state.lastMove?.row === r && state.lastMove?.col === c">
+                    <span class="disc" [attr.title]="cell === 'human' ? 'Your disc' : cell === 'ai' ? 'Computer disc' : null"></span>
+                  </div>
+                }
+              }
+            </div>
+          </div>
+
+          @if (state.turn === 'over') {
+            <div class="result-banner" [class.result-win]="state.winner === 'human'">
+              <span>{{ state.winner === 'draw' ? 'A full-board draw.' : state.winner === 'human' ? 'You take this one!' : 'The computer wins this round.' }}</span>
+              <button type="button" (click)="startGame()">Play again ↗</button>
+            </div>
+          } @else {
+            <p class="board-hint">Pick a column. Your disc will settle into the lowest open slot.</p>
+          }
+        } @else {
+          <div class="empty-board"><span class="empty-icon">✳</span><h3>Your board is ready.</h3><p>Choose your settings and start a match.</p></div>
+        }
+      </section>
+
+      <aside class="insights-column">
+        <section class="thinking-card card">
+          <div class="section-head compact"><div><span class="eyebrow">INSIDE THE SEARCH</span><h2>Computer's read</h2></div><span class="brain-icon">⌘</span></div>
+          @if (state?.decision; as decision) {
+            <div class="pick-callout"><span class="pick-kicker">BEST NEXT COLUMN</span><div><strong>{{ decision.bestCol }}</strong><span>←</span></div><small>Evaluation score <b>{{ decision.score > 0 ? '+' : '' }}{{ decision.score }}</b></small></div>
+            <div class="stats-grid">
+              <div><strong>{{ decision.nodes | number }}</strong><span>nodes searched</span></div>
+              <div><strong>{{ decision.leaves | number }}</strong><span>board states scored</span></div>
+              <div><strong>{{ decision.pruned | number }}</strong><span>branches skipped</span></div>
+              <div><strong>{{ decision.seconds | number:'1.3-3' }}s</strong><span>thinking time</span></div>
+            </div>
+            <div class="candidate-section">
+              <div class="candidate-title"><span>OTHER OPTIONS</span><span>column · evaluation</span></div>
+              @for (candidate of decision.candidates; track candidate.col) {
+                <div class="candidate" [class.chosen]="candidate.col === decision.bestCol">
+                  <span class="candidate-col">{{ candidate.col }}</span>
+                  <div class="candidate-detail"><div><strong>{{ candidate.score > 0 ? '+' : '' }}{{ candidate.score }}</strong><small>{{ candidateLabel(candidate) }}</small></div>
+                    <span class="candidate-track"><i [style.width.%]="scoreWidth(candidate.score)"></i></span></div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="search-empty"><span>↗</span><p>The computer's move and search summary will show up here after each turn.</p></div>
+          }
+        </section>
+
+        <section class="board-read card">
+          <div><span class="eyebrow">POSITION CHECK</span><h2>Board balance</h2></div>
+          <div class="balance-value" [class.positive]="(state?.heuristic ?? 0) > 0" [class.negative]="(state?.heuristic ?? 0) < 0">
+            {{ (state?.heuristic ?? 0) > 0 ? '+' : '' }}{{ state?.heuristic ?? 0 }}
+          </div>
+          <p>Current heuristic · higher scores favor the computer</p>
+        </section>
+      </aside>
+    </section>
+  } @else {
+    <section class="tree-page">
+      <div class="tree-heading">
+        <div><span class="eyebrow">SEARCH EXPLORER</span><h1>See the <em>reasoning.</em></h1><p>Follow how the computer weighs each move, scores board states, and cuts branches it doesn't need.</p></div>
+        @if (state?.decision; as decision) {
+          <div class="tree-result"><span class="eyebrow">COMPUTER CHOSE</span><strong>Column {{ decision.bestCol }}</strong><span>Score {{ decision.score > 0 ? '+' : '' }}{{ decision.score }}</span></div>
+        }
+      </div>
+
+      @if (error) { <div class="error-banner" role="alert">{{ error }}</div> }
+
+      @if (state?.decision; as decision) {
+        <div class="tree-stats card">
+          <div><strong>{{ decision.nodes | number }}</strong><span>nodes explored</span></div>
+          <div><strong>{{ decision.leaves | number }}</strong><span>heuristic evaluations</span></div>
+          <div><strong>{{ decision.pruned | number }}</strong><span>moves pruned</span></div>
+          <div><strong>{{ decision.cutoffs | number }}</strong><span>cutoff points</span></div>
+          <div><strong>{{ decision.seconds | number:'1.3-3' }}s</strong><span>search time</span></div>
+          <div class="depth-stat"><strong>K={{ state?.depth }}</strong><span>plies searched</span></div>
+        </div>
+
+        <div class="tree-toolbar">
+          <div class="tree-legend"><span><i class="legend-dot max-dot"></i>MAX · computer</span><span><i class="legend-dot min-dot"></i>MIN · you</span><span><i class="legend-dot leaf-dot"></i>leaf · heuristic score</span><span><i class="legend-line"></i>pruned branch</span></div>
+          <div class="tree-actions">
+            <button type="button" (click)="showBestLine()" [disabled]="!tree">Best line</button>
+            <button type="button" (click)="expandVisibleLayer()" [disabled]="!tree">Expand layer</button>
+            <button type="button" (click)="collapseTree()" [disabled]="!tree">Collapse</button>
+          </div>
+        </div>
+
+        @if (treeLoading) {
+          <div class="tree-message card"><span class="loader-dot"></span>Loading the explored search tree…</div>
+        } @else if (treeError) {
+          <div class="tree-message card error-text">{{ treeError }}</div>
+        } @else if (tree) {
+          <div class="tree-workspace">
+            <section class="tree-canvas card" aria-label="Interactive minimax tree visualization">
+              <div class="canvas-note"><span>Click a node to expand or collapse its children</span><span>{{ treeItems.length | number }} visible nodes</span></div>
+              <div class="tree-scroller">
+                <svg class="tree-svg" [attr.width]="treeWidth" [attr.height]="treeHeight" [attr.viewBox]="'0 0 ' + treeWidth + ' ' + treeHeight" role="img" aria-label="Minimax search tree">
+                  <g class="tree-connections">
+                    @for (edge of treeEdges; track edge.key) {
+                      <line [attr.x1]="edge.x1" [attr.y1]="edge.y1" [attr.x2]="edge.x2" [attr.y2]="edge.y2"
+                        [class.pruned-edge]="edge.pruned" [class.best-edge]="edge.best" />
+                    }
+                  </g>
+                  @for (item of treeItems; track item.id) {
+                    <g class="tree-node" [attr.transform]="'translate(' + item.x + ',' + item.y + ')'"
+                      [class.max-node]="item.node?.isMax === true"
+                      [class.min-node]="item.node !== null && item.node.isMax === false"
+                      [class.leaf-node]="item.node !== null && item.node.heuristic !== null"
+                      [class.pruned-node]="item.node === null"
+                      [class.best-node]="bestPathIds.has(item.id)"
+                      [class.selected-node]="selectedTreeId === item.id"
+                      [class.clickable]="itemHasChildren(item)" role="button" tabindex="0"
+                      [attr.aria-label]="itemRole(item) + ', ' + itemValue(item)"
+                      (click)="toggleTreeItem(item)" (keydown.enter)="toggleTreeItem(item)">
+                      <rect x="-92" y="-38" width="184" height="76" rx="11" />
+                      <text class="node-role" text-anchor="middle" y="-17">{{ itemRole(item) }}</text>
+                      <text class="node-value" text-anchor="middle" y="5">{{ itemValue(item) }}</text>
+                      <text class="node-bounds" text-anchor="middle" y="25">{{ itemBounds(item) }}</text>
+                      @if (itemHasChildren(item)) {
+                        <circle class="expand-badge" cx="79" cy="-25" r="10" />
+                        <text class="badge-text" x="79" y="-21" text-anchor="middle">{{ itemBadge(item) }}</text>
+                      }
+                    </g>
+                  }
+                </svg>
+              </div>
+            </section>
+
+            <aside class="node-inspector card">
+              <span class="eyebrow">NODE INSPECTOR</span>
+              @if (selectedTreeItem; as selected) {
+                <h2>{{ itemRole(selected) }}</h2>
+                @if (selected.node; as node) {
+                  <div class="inspector-value"><span>{{ node.heuristic !== null ? 'Heuristic h' : 'Backed-up value' }}</span><strong>{{ formatBound(node.heuristic !== null ? node.heuristic : node.value) }}</strong></div>
+                  <dl>
+                    <div><dt>Search depth</dt><dd>{{ node.depth }} / {{ state?.depth }}</dd></div>
+                    <div><dt>Alpha bound</dt><dd>{{ formatBound(node.alpha) }}</dd></div>
+                    <div><dt>Beta bound</dt><dd>{{ formatBound(node.beta) }}</dd></div>
+                    <div><dt>Children explored</dt><dd>{{ node.children.length }}</dd></div>
+                    @if (node.prunedColumns.length) { <div><dt>Columns pruned</dt><dd>{{ node.prunedColumns.join(', ') }}</dd></div> }
+                  </dl>
+                  <p class="inspector-copy">{{ node.heuristic !== null ? 'Search stopped at this leaf and evaluated the resulting board with the heuristic.' : node.isMax ? 'The computer keeps the highest child value at a MAX node.' : 'You are modeled as MIN, choosing the lowest child value for the computer.' }}</p>
+                } @else {
+                  <div class="inspector-value"><span>Skipped columns</span><strong>{{ selected.prunedColumns.join(', ') }}</strong></div>
+                  <dl>
+                    <div><dt>Cutoff type</dt><dd>{{ selected.parent?.isMax ? 'Beta cutoff' : 'Alpha cutoff' }}</dd></div>
+                    <div><dt>Alpha</dt><dd>{{ formatBound(selected.parent?.alpha ?? null) }}</dd></div>
+                    <div><dt>Beta</dt><dd>{{ formatBound(selected.parent?.beta ?? null) }}</dd></div>
+                  </dl>
+                  <p class="inspector-copy">These moves were skipped because the current alpha and beta bounds show they cannot change the final choice.</p>
+                }
+              } @else {
+                <h2>Choose a node</h2><p class="inspector-copy">Select a card in the tree to inspect its value and search bounds.</p>
+              }
+            </aside>
+          </div>
+        } @else {
+          <div class="tree-message card">
+            @if (state) { <strong>No search tree yet.</strong><p>Make a move on the Play tab; the tree appears after the computer responds.</p> }
+            @else { <strong>Start a game to explore the tree.</strong><p>Each computer turn creates a fresh visual search tree here.</p> }
+          </div>
+        }
+      } @else {
+        <div class="tree-message card">
+          @if (state) { <strong>No search tree yet.</strong><p>Make a move on the Play tab; the tree appears after the computer responds.</p> }
+          @else { <strong>Start a game to explore the tree.</strong><p>Each computer turn creates a fresh visual search tree here.</p> }
+        </div>
+      }
+    </section>
+  }
+
+  <footer><span>DROP FOUR</span><span>Every move is a new possibility.</span><span>6 × 7 · HUMAN VS AI</span></footer>
+</main>

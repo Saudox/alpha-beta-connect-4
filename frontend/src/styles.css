@@ -1,0 +1,7 @@
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background: #101b32; }
+body { min-width: 320px; min-height: 100vh; margin: 0; color: #eef2ff; font-family: Inter, 'Segoe UI', sans-serif; background: radial-gradient(ellipse at 7% 0%, rgba(66,91,162,.21), transparent 37%), radial-gradient(ellipse at 94% 31%, rgba(77,62,137,.14), transparent 30%), #101b32; }
+button, select, input { font-family: inherit; }
+h1, h2, h3, .brand { font-family: 'Segoe UI', Inter, sans-serif; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #aabaff; outline-offset: 3px; }
+::selection { background: #8198ff; color: #101b32; }
