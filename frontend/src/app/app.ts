@@ -90,6 +90,15 @@ export class AppComponent {
   humanColor: 'red' | 'yellow' = 'red';
   firstPlayer: 'human' | 'ai' = 'human';
   busy = false;
+  pending: { row: number; col: number } | null = null;
+
+  showLines = false;
+  lines: { x1: number; x2: number; y1: number; y2: number }[] = [];
+
+  ngOnInit(): void {
+    this.startGame();
+  }
+
   error = '';
   treeError = '';
   treeLoading = false;
@@ -114,7 +123,7 @@ export class AppComponent {
   }
 
   get turnLabel(): string {
-    if (!this.state) return 'Setting up the board';
+    if (!this.state) return this.busy ? 'Loading the game…' : 'Start a game';
     if (this.state.turn === 'over') return 'Game complete';
     if (this.busy) return 'AI is thinking…';
     return this.state.turn === 'human' ? 'Your turn' : 'AI to move';
@@ -129,6 +138,7 @@ export class AppComponent {
   }
 
   startGame(): void {
+    if (this.busy) return;
     this.error = '';
     const requestedDepth = Number(this.depthInput);
     if (!Number.isInteger(requestedDepth) || requestedDepth < 1 || requestedDepth > 6) {
@@ -156,9 +166,18 @@ export class AppComponent {
     if (this.state.board[0][col] !== null) return;
     this.busy = true;
     this.error = '';
+    let row = 0;
+    while (row < 5 && this.state.board[row + 1][col] === null) row++;
+    this.pending = { row, col };
+    const landed = performance.now();
     this.http.post<GameState>(`/api/games/${this.state.id}/moves`, { col }).subscribe({
-      next: (state) => this.acceptState(state),
+      next: (state) => {
+        // Let the human disc land before revealing even a very fast reply.
+        const delay = state.lastMove?.player === 'ai' ? Math.max(0, 320 - (performance.now() - landed)) : 0;
+        setTimeout(() => this.acceptState(state), delay);
+      },
       error: (err: { error?: { error?: string } }) => {
+        this.pending = null;
         this.error = err.error?.error ?? 'That move could not be played.';
         this.busy = false;
       },
@@ -175,17 +194,18 @@ export class AppComponent {
     this.treeError = '';
     this.http.get<{ tree: SearchNode | null }>(`/api/games/${this.state.id}/tree`).subscribe({
       next: ({ tree }) => {
+        if (this.treeKey !== key) return;
         this.tree = tree;
         this.loadedTreeKey = key;
         this.requestedTreeKey = '';
         this.treeLoading = false;
-        this.expandedTreeIds = new Set();
-        if (tree) this.addAllExpandableNodes(tree, this.expandedTreeIds);
+        this.expandedTreeIds = new Set(tree ? [tree.id] : []);
         this.bestPathIds = tree ? this.findBestPath(tree) : new Set();
         this.selectedTreeId = tree?.id ?? '';
         this.layoutTree(true);
       },
       error: (err: { error?: { error?: string } }) => {
+        if (this.treeKey !== key) return;
         this.treeError = err.error?.error ?? 'Could not load the search tree.';
         this.requestedTreeKey = '';
         this.treeLoading = false;
@@ -207,6 +227,7 @@ export class AppComponent {
   showBestLine(): void {
     if (!this.tree || !this.state?.decision) return;
     this.bestPathIds = this.findBestPath(this.tree);
+    this.expandedTreeIds = new Set(this.bestPathIds);
     this.selectedTreeId = [...this.bestPathIds].at(-1) ?? this.tree.id;
     this.layoutTree();
   }
@@ -284,10 +305,23 @@ export class AppComponent {
   }
 
   private acceptState(state: GameState): void {
+    this.pending = null;
+    if (this.state?.id !== state.id) this.showLines = false;
     this.state = state;
+    this.lines = [];
+    for (const [r, row] of state.board.entries()) {
+      for (const [c, cell] of row.entries()) {
+        if (!cell) continue;
+        for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+          if ([1, 2, 3].every(i => state.board[r + dr * i]?.[c + dc * i] === cell)) {
+            this.lines.push({ x1: c, y1: r, x2: c + 3 * dc, y2: r + 3 * dr });
+          }
+        }
+      }
+    }
     this.busy = false;
     this.resetTree();
-    if (state.decision) this.loadTree();
+    if (state.decision && state.decision.nodes <= 1000) this.loadTree();
   }
 
   private resetTree(): void {

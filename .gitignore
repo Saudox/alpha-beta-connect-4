@@ -13,3 +13,4 @@ sample_tree_midgame_k*.txt
 .idea/
 .vscode/
 .DS_Store
+_site/

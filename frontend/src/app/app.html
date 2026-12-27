@@ -1,48 +1,21 @@
 <main class="page" [style.--human-disc]="humanDisc" [style.--ai-disc]="aiDisc">
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Drop Four home">
+    <a class="brand" href="./" aria-label="Drop Four home">
       <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
       <span>DROP<span class="brand-accent">FOUR</span></span>
     </a>
     <div class="top-note"><span class="live-dot"></span> MINIMAX · ALPHA-BETA</div>
   </header>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">A little strategy goes a long way</p>
-      <h1>Four in a row.<br><em>Make it yours.</em></h1>
-      <p class="subtitle">Challenge the computer, read its choices, and see how deep the search goes.</p>
-      <div class="status-pill" [class.thinking]="busy" [class.finished]="state?.turn === 'over'">
-        <span class="status-orb"></span>{{ turnLabel }}
-        @if (state) { <span class="status-divider"></span><span>{{ state.pieces }} / 42 discs</span> }
-      </div>
+  <section class="intro">
+    <div>
+      <h1>Connect <em>Four</em></h1>
+      <p class="subtitle">Play all 42 discs. Every line of four scores a point, including overlapping lines.</p>
     </div>
-
-    <section class="setup card" aria-label="Game settings">
-      <div class="setup-heading"><div><span class="eyebrow">YOUR MATCH</span><h2>Set the table</h2></div><span class="sparkle">✳</span></div>
-      <label class="field-label" for="depth">Search depth <span>K</span></label>
-      <div class="depth-control">
-        <input id="depth" type="number" min="1" max="6" step="1" inputmode="numeric"
-          [value]="depthInput" (input)="depthInput = $any($event.target).value" aria-describedby="depth-hint">
-        <span id="depth-hint" class="depth-hint">plies · 1 to 6</span>
-      </div>
-      <div class="select-row">
-        <label><span class="field-label">Your color</span>
-          <select [value]="humanColor" (change)="humanColor = $any($event.target).value">
-            <option value="red">Coral red</option><option value="yellow">Sun yellow</option>
-          </select>
-        </label>
-        <label><span class="field-label">Play first</span>
-          <select [value]="firstPlayer" (change)="firstPlayer = $any($event.target).value">
-            <option value="human">Me</option><option value="ai">Computer</option>
-          </select>
-        </label>
-      </div>
-      <button class="new-game" type="button" (click)="startGame()" [disabled]="busy">
-        <span>{{ state ? 'Start a new game' : 'Start playing' }}</span><b>↗</b>
-      </button>
-      <p class="setup-foot">The board stays in play until every space is filled.</p>
-    </section>
+    <div class="status-pill" role="status" [class.thinking]="busy" [class.finished]="state?.turn === 'over'">
+      <span class="status-orb"></span>{{ turnLabel }}
+      @if (state) { <span class="status-divider"></span><span>{{ state.pieces }} / 42 discs</span> }
+    </div>
   </section>
 
   @if (error) { <div class="error-banner" role="alert">{{ error }}</div> }
@@ -50,18 +23,21 @@
   <section class="play-layout">
     <section class="game-card card" aria-label="Connect Four board">
       <div class="section-head">
-        <div><span class="eyebrow">THE BOARD</span><h2>Make your move</h2></div>
-        <span class="turn-chip" [class.ai-turn]="busy">{{ state?.turn === 'over' ? 'GAME OVER' : busy ? 'THINKING' : 'YOUR MOVE' }}</span>
+        <div><span class="eyebrow">THE BOARD</span><h2>{{ state?.turn === 'over' ? 'Final score' : busy ? (state ? 'Thinking…' : 'Loading…') : 'Make your move' }}</h2></div>
+        <span class="turn-chip" [class.ai-turn]="busy">{{ state ? 'DEPTH ' + state.depth : 'CONNECT FOUR' }}</span>
       </div>
 
       @if (state) {
         <div class="score-row">
           <div class="score-player"><span class="disc-token human-token"></span><span><small>YOU</small><strong>{{ state.scores.human }}</strong></span></div>
-          <div class="score-center"><span>CONNECTED FOURS</span><b>VS</b></div>
+          <button type="button" class="line-toggle" [disabled]="!lines.length"
+            [attr.aria-pressed]="showLines" (click)="showLines = !showLines">
+            {{ showLines ? 'Hide lines' : 'Show lines' }}
+          </button>
           <div class="score-player right"><span><small>COMPUTER</small><strong>{{ state.scores.ai }}</strong></span><span class="disc-token ai-token"></span></div>
         </div>
 
-        <div class="board-wrap" [class.locked]="busy || state.turn !== 'human'">
+        <div class="board-wrap" [class.yellow]="state.humanColor === 'yellow'" [class.locked]="busy || state.turn !== 'human'">
           <div class="drop-row" aria-label="Choose a column">
             @for (col of [0,1,2,3,4,5,6]; track col) {
               <button class="drop-button" type="button" [attr.aria-label]="'Drop in column ' + col"
@@ -72,33 +48,67 @@
           <div class="board-grid">
             @for (row of state.board; track $index; let r = $index) {
               @for (cell of row; track $index; let c = $index) {
-                <div class="slot" [class.human]="cell === 'human'" [class.ai]="cell === 'ai'"
+                <button type="button" class="slot" tabindex="-1" [attr.aria-label]="'Column ' + c + ', row ' + r"
+                  [disabled]="busy || state.turn !== 'human' || state.board[0][c] !== null"
+                  (click)="drop(c)" [class.human]="cell === 'human' || (pending?.row === r && pending?.col === c)" [class.ai]="cell === 'ai'"
                   [class.last-move]="state.lastMove?.row === r && state.lastMove?.col === c">
                   <span class="disc" [attr.title]="cell === 'human' ? 'Your disc' : cell === 'ai' ? 'Computer disc' : null"></span>
-                </div>
+                </button>
               }
+            }
+            @if (showLines) {
+              <svg class="lines" viewBox="0 0 6 5" aria-hidden="true">
+                @for (line of lines; track $index) {
+                  <line [attr.x1]="line.x1" [attr.y1]="line.y1" [attr.x2]="line.x2" [attr.y2]="line.y2" />
+                }
+              </svg>
             }
           </div>
         </div>
 
         @if (state.turn === 'over') {
-          <div class="result-banner" [class.result-win]="state.winner === 'human'">
+          <div class="result-banner" role="status" [class.result-win]="state.winner === 'human'">
             <span>{{ state.winner === 'draw' ? 'A full-board draw.' : state.winner === 'human' ? 'You take this one!' : 'The computer wins this round.' }}</span>
             <button type="button" (click)="startGame()">Play again ↗</button>
           </div>
         } @else {
-          <p class="board-hint">Pick a column. Your disc will settle into the lowest open slot.</p>
+          <p class="board-hint">Tap any column to drop a disc. The ring marks the last move.</p>
         }
       } @else {
-        <div class="empty-board"><span class="empty-icon">✳</span><h3>Your board is ready.</h3><p>Choose your settings and start a match.</p></div>
+        <div class="empty-board"><span class="empty-icon">✳</span><h3>{{ busy ? 'Getting the board ready…' : 'Game paused' }}</h3><p>{{ busy ? 'The first load may take a few seconds.' : 'Try starting a new game.' }}</p></div>
       }
     </section>
 
     <aside class="insights-column">
+      <section class="setup card" aria-label="Game settings">
+        <div class="setup-heading"><div><span class="eyebrow">YOUR MATCH</span><h2>Game settings</h2></div><span class="sparkle">✳</span></div>
+        <label class="field-label" for="depth">Search depth <span>K</span></label>
+        <div class="depth-control">
+          <input id="depth" type="number" min="1" max="6" step="1" inputmode="numeric"
+            [value]="depthInput" (input)="depthInput = $any($event.target).value" aria-describedby="depth-hint">
+          <span id="depth-hint" class="depth-hint">plies · 1 to 6</span>
+        </div>
+        <div class="select-row">
+          <label><span class="field-label">Your color</span>
+            <select [value]="humanColor" (change)="humanColor = $any($event.target).value">
+              <option value="red">Coral red</option><option value="yellow">Sun yellow</option>
+            </select>
+          </label>
+          <label><span class="field-label">Play first</span>
+            <select [value]="firstPlayer" (change)="firstPlayer = $any($event.target).value">
+              <option value="human">Me</option><option value="ai">Computer</option>
+            </select>
+          </label>
+        </div>
+        <button class="new-game" type="button" (click)="startGame()" [disabled]="busy">
+          <span>{{ busy ? 'Please wait…' : state ? 'Start a new game' : 'Start playing' }}</span><b>↗</b>
+        </button>
+        <p class="setup-foot">Higher depths take longer. New settings apply to the next game.</p>
+      </section>
       <section class="thinking-card card">
         <div class="section-head compact"><div><span class="eyebrow">INSIDE THE SEARCH</span><h2>Computer's read</h2></div><span class="brain-icon">⌘</span></div>
         @if (state?.decision; as decision) {
-          <div class="pick-callout"><span class="pick-kicker">BEST NEXT COLUMN</span><div><strong>{{ decision.bestCol }}</strong><span>←</span></div><small>Evaluation score <b>{{ decision.score > 0 ? '+' : '' }}{{ decision.score }}</b></small></div>
+          <div class="pick-callout"><span class="pick-kicker">COMPUTER PLAYED</span><div><strong>{{ decision.bestCol }}</strong><span>←</span></div><small>Evaluation score <b>{{ decision.score > 0 ? '+' : '' }}{{ decision.score }}</b></small></div>
           <div class="stats-grid">
             <div><strong>{{ decision.nodes | number }}</strong><span>nodes searched</span></div>
             <div><strong>{{ decision.leaves | number }}</strong><span>board states scored</span></div>
@@ -135,7 +145,7 @@
       <div>
         <span class="eyebrow">LATEST AI TURN</span>
         <h2>Minimax search tree</h2>
-        <p>All explored branches are shown. Scroll across the diagram; click a node to inspect it.</p>
+        <p>Select a node to expand its replies or follow the best line.</p>
       </div>
       @if (state?.decision; as decision) {
         <div class="tree-result"><span class="eyebrow">CHOSEN MOVE</span><strong>Column {{ decision.bestCol }}</strong><span>K={{ state?.depth }} · {{ decision.score > 0 ? '+' : '' }}{{ decision.score }}</span></div>
@@ -155,7 +165,12 @@
         <div class="tree-legend"><span><i class="legend-dot max-dot"></i>MAX · computer</span><span><i class="legend-dot min-dot"></i>MIN · you</span><span><i class="legend-dot leaf-dot"></i>leaf · heuristic</span><span><i class="legend-line"></i>pruned branch</span></div>
         <div class="tree-actions">
           <button type="button" (click)="showBestLine()" [disabled]="!tree">Best line</button>
-          <button type="button" (click)="showWholeTree()" [disabled]="!tree">Show whole tree</button>
+          @if (decision.nodes <= 1000) {
+            <button type="button" (click)="showWholeTree()" [disabled]="!tree">Show whole tree</button>
+          }
+          @if (!tree && !treeLoading) {
+            <button type="button" (click)="loadTree()" [disabled]="busy">Load search tree</button>
+          }
           <button type="button" (click)="collapseTree()" [disabled]="!tree">Collapse</button>
         </div>
       </div>
@@ -168,7 +183,7 @@
         <div class="tree-workspace">
           <section class="tree-canvas" aria-label="Interactive minimax tree visualization">
             <div class="canvas-note">
-              <span>Whole explored tree · scroll horizontally to follow every branch · {{ treeItems.length | number }} nodes</span>
+              <span>Visible nodes · {{ treeItems.length | number }}</span>
               <div class="tree-zoom" aria-label="Tree zoom controls">
                 <button type="button" aria-label="Zoom out" title="Zoom out" (click)="zoomTreeOut()" [disabled]="treeZoom <= 0.15">−</button>
                 <span>{{ treeZoom * 100 | number:'1.0-0' }}%</span>
@@ -238,18 +253,15 @@
           </aside>
         </div>
       } @else {
-        <div class="tree-message">
-          @if (state) { <strong>No search tree yet.</strong><p>Make a move; the complete tree appears here after the computer responds.</p> }
-          @else { <strong>Start a game to see the tree.</strong><p>The whole explored search tree will appear below the board after the computer's first move.</p> }
-        </div>
+        <div class="tree-message">Load this search to explore individual branches.</div>
       }
     } @else {
       <div class="tree-message">
-        @if (state) { <strong>No search tree yet.</strong><p>Make a move; the complete tree appears here after the computer responds.</p> }
+        @if (state) { <strong>No search tree yet.</strong><p>Make a move to see the computer’s search.</p> }
         @else { <strong>Start a game to see the tree.</strong><p>The whole explored search tree will appear below the board after the computer's first move.</p> }
       </div>
     }
   </section>
 
-  <footer><span>DROP FOUR</span><span>Every move is a new possibility.</span><span>6 × 7 · HUMAN VS AI</span></footer>
+  <footer><span>DROP FOUR</span><span><a href="https://github.com/Saudox/alpha-beta-connect-4">Source on GitHub ↗</a></span><span>6 × 7 · HUMAN VS AI</span></footer>
 </main>
