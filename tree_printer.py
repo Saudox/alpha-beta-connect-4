@@ -142,7 +142,7 @@ def save_tree_to_file(
     header: Optional[str] = None,
     max_print_depth: Optional[int] = None,
 ) -> None:
-    """Write the formatted tree to a UTF-8 text file (useful for report samples)."""
+    """Write the formatted tree to a UTF-8 text file."""
     tree_text = format_tree(
         root=root,
         best_col=best_col,

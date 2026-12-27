@@ -1,15 +1,4 @@
-"""
-benchmark.py
-------------
-Benchmarks MinimaxAgent (Minimax + Alpha-Beta pruning) across multiple search
-depths K on three fixed Connect 4 board positions (Early, Mid, Late game).
-
-Outputs:
-  1. Clean Markdown summary table printed to the console (for the report).
-  2. CSV file (`benchmark_results.csv`) for plotting time & nodes vs. K.
-  3. Sample traceable Minimax trees (`sample_tree_k2.txt`, `sample_tree_k3.txt`)
-     with board diagrams and heuristic values included.
-"""
+"""Compare alpha-beta search on three fixed positions at increasing depths."""
 
 from __future__ import annotations
 
@@ -93,7 +82,7 @@ def build_board(moves: Sequence[tuple[int, int]]) -> Board:
 
 
 def board_to_ascii(board: Board) -> str:
-    """Render a compact ASCII snapshot of the board for report logs."""
+    """Render a compact ASCII snapshot of the board."""
     human_fours, ai_fours = board.get_scores()
     lines = [
         f"Discs: {board.pieces_count}/{ROWS * COLS} | "
@@ -157,7 +146,7 @@ def run_benchmarks(
                 f"pruned={tstats['pruned_branches']:,}, time={elapsed:.5f}s"
             )
 
-            # Save clean mid-game sample trees at K=2 and K=3 for the report
+            # Save clean mid-game sample trees at K=2 and K=3
             if save_sample_trees and scenario.name == "Mid-Game" and k in (2, 3):
                 out_file = f"sample_tree_midgame_k{k}.txt"
                 header = (
@@ -179,7 +168,6 @@ def run_benchmarks(
 
         print()
 
-    # Export CSV for charting in the report
     fieldnames = [
         "scenario",
         "discs",
@@ -212,7 +200,7 @@ def run_benchmarks(
 
 
 def print_markdown_table(results: list[dict]) -> None:
-    """Print a report-ready Markdown table of all benchmark rows."""
+    """Print a Markdown table of all benchmark rows."""
     print("### Benchmark Summary Table (Markdown)\n")
     print(
         "| Scenario | K | Best Col | Best Score | Nodes Expanded | "

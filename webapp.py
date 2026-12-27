@@ -88,7 +88,6 @@ def _run_ai_turn(state: dict[str, Any]) -> None:
     best_col, root, stats = agent.choose_move(state["board"])
     tree_stats = count_tree_stats(root)
 
-    # Preserve the assignment's readable per-turn console tree output.
     print(
         f"\nAI turn | K={state['depth']} | column={best_col} | "
         f"score={stats['best_score']} | nodes={stats['nodes_expanded']} | "
@@ -233,4 +232,4 @@ def frontend_assets(asset_path: str) -> Any:
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000)

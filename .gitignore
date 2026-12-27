@@ -4,3 +4,12 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+
+benchmark_results.csv
+!examples/benchmark_results.csv
+sample_tree_midgame_k*.txt
+*.pdf
+.env
+.idea/
+.vscode/
+.DS_Store
